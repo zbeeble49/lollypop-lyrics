@@ -1,0 +1,17 @@
+post_install() {
+    /usr/bin/lollypop-lyrics-apply
+    echo "  Enable synced lyrics: Lollypop Settings > Network > Lyrics > LRCLIB"
+}
+
+pre_upgrade() {
+    # Undo the previous version's changes with its own script and patches
+    /usr/bin/lollypop-lyrics-apply --revert --quiet
+}
+
+post_upgrade() {
+    /usr/bin/lollypop-lyrics-apply
+}
+
+pre_remove() {
+    /usr/bin/lollypop-lyrics-apply --revert
+}

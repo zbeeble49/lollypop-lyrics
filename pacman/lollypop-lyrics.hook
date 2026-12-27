@@ -1,0 +1,10 @@
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Type = Package
+Target = lollypop
+
+[Action]
+Description = Re-applying Lollypop lyrics & years changes...
+When = PostTransaction
+Exec = /usr/bin/lollypop-lyrics-apply --quiet

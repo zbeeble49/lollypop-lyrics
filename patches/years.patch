@@ -1,0 +1,38 @@
+--- a/view_decades_box.py
++++ b/view_decades_box.py
+@@ -47,20 +47,7 @@
+ 
+         def load():
+             (years, unknown) = App().tracks.get_years(self.storage_type)
+-            decades = []
+-            decade = []
+-            current_d = None
+-            for year in sorted(years):
+-                d = year // 10
+-                if current_d is not None and current_d != d:
+-                    current_d = d
+-                    decades.append(decade)
+-                    decade = []
+-                current_d = d
+-                decade.append(year)
+-            if decade:
+-                decades.append(decade)
+-            return decades
++            return [[year] for year in sorted(years, reverse=True)]
+ 
+         App().task_helper.run(load, callback=(on_load,))
+ 
+--- a/widgets_albums_decade.py
++++ b/widgets_albums_decade.py
+@@ -28,7 +28,10 @@
+             @param view_type as ViewType
+             @param font_height as int
+         """
+-        decade_str = "%s - %s" % (item_ids[0], item_ids[-1])
++        if len(item_ids) == 1:
++            decade_str = "%s" % item_ids[0]
++        else:
++            decade_str = "%s - %s" % (item_ids[0], item_ids[-1])
+         RoundedAlbumsWidget.__init__(self, item_ids, decade_str,
+                                      decade_str, view_type, font_height)
+         self._genre = Type.YEARS

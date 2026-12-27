@@ -1,0 +1,232 @@
+#!/usr/bin/env bash
+# lollypop-lyrics-apply
+#
+# Applies two changes to an installed Lollypop:
+#   years   - Years view lists single years (newest first) instead of decades
+#   lyrics  - Synced lyrics view (Apple Music style) with lyrics stored in
+#             ~/.local/share/lollypop/lyrics.db (SQLite), LRCLIB source,
+#             per-song timing offset (right click on lyrics)
+#
+# Small upstream edits are applied as patches, so they survive upstream
+# changes elsewhere in those files. Rewritten/new lyrics modules are copied.
+# Each group is applied all-or-nothing; a group that no longer applies is
+# skipped with a warning and Lollypop is left untouched for that group.
+#
+# Usage: lollypop-lyrics-apply [--status|--revert] [--quiet]
+#        (needs root, except --status)
+#
+# Safe to run repeatedly. On Arch the bundled pacman hook runs it after every
+# lollypop install/upgrade.
+
+set -uo pipefail
+
+SELF=$(readlink -f "${BASH_SOURCE[0]}")
+# Payload lives next to this script (source tree) or in /usr/share
+for candidate in "$(dirname "$SELF")" \
+                 "$(dirname "$SELF")/../share/lollypop-lyrics" \
+                 /usr/share/lollypop-lyrics /usr/local/share/lollypop-lyrics; do
+    if [[ -d "$candidate/files" && -d "$candidate/patches" ]]; then
+        PAYLOAD=$candidate
+        break
+    fi
+done
+STATE=${LOLLYPOP_LYRICS_STATE:-/var/lib/lollypop-lyrics}
+BACKUP=$STATE/backup
+
+MODE=apply
+QUIET=0
+for arg in "$@"; do
+    case "$arg" in
+        --status) MODE=status ;;
+        --revert) MODE=revert ;;
+        --quiet) QUIET=1 ;;
+        -h|--help) sed -n '2,20p' "$SELF"; exit 0 ;;
+        *) echo "Unknown option: $arg" >&2; exit 2 ;;
+    esac
+done
+
+say() { [[ $QUIET == 1 ]] || echo "$@"; }
+warn() { echo "lollypop-lyrics: WARNING: $*" >&2; }
+
+if [[ -z "${PAYLOAD:-}" ]]; then
+    echo "lollypop-lyrics: payload (files/, patches/) not found" >&2
+    exit 1
+fi
+if ! command -v patch >/dev/null; then
+    echo "lollypop-lyrics: 'patch' command is required" >&2
+    exit 1
+fi
+
+# ---------------------------------------------------------------- locate ---
+find_lollypop() {
+    local dir
+    dir=$(python3 -I -c "
+import importlib.util as u
+s = u.find_spec('lollypop')
+print(s.submodule_search_locations[0] if s else '')" 2>/dev/null)
+    if [[ -z "$dir" || ! -f "$dir/view_decades_box.py" ]]; then
+        dir=$(find /usr/lib /usr/local/lib -path '*/lollypop/view_decades_box.py' \
+              2>/dev/null | head -1 | xargs -r dirname)
+    fi
+    echo "$dir"
+}
+LOLLYPOP=${LOLLYPOP_DIR:-$(find_lollypop)}
+if [[ -z "$LOLLYPOP" ]]; then
+    echo "lollypop-lyrics: Lollypop installation not found" >&2
+    exit 1
+fi
+
+# Groups: name -> patches and copied files
+YEARS_PATCHES=(years.patch)
+YEARS_FILES=()
+LYRICS_PATCHES=(lyrics-settings.patch)
+LYRICS_FILES=(database_lyrics.py helper_lyrics.py view_lyrics.py)
+
+# --------------------------------------------------------------- helpers ---
+# patch state: applied | applicable | conflict
+patch_state() {
+    local p="$PAYLOAD/patches/$1"
+    if patch --fuzz=0 -p1 -d "$LOLLYPOP" -R --dry-run -s -f < "$p" >/dev/null 2>&1; then
+        echo applied
+    elif patch --fuzz=0 -p1 -d "$LOLLYPOP" -N --dry-run -s -f < "$p" >/dev/null 2>&1; then
+        echo applicable
+    else
+        echo conflict
+    fi
+}
+
+patch_targets() {
+    sed -n 's|^+++ b/\([^[:space:]]*\).*|\1|p' "$PAYLOAD/patches/$1"
+}
+
+# file state: applied | applicable
+file_state() {
+    if cmp -s "$PAYLOAD/files/$1" "$LOLLYPOP/$1"; then
+        echo applied
+    else
+        echo applicable
+    fi
+}
+
+backup_file() {
+    # Keep a copy of the current (upstream) file; refreshed each time a file
+    # is modified so it always matches the installed Lollypop version
+    local f=$1
+    mkdir -p "$BACKUP"
+    if [[ -f "$LOLLYPOP/$f" ]]; then
+        cp -p "$LOLLYPOP/$f" "$BACKUP/$f"
+        rm -f "$BACKUP/$f.absent"
+    else
+        : > "$BACKUP/$f.absent"
+        rm -f "$BACKUP/$f"
+    fi
+}
+
+compile() {
+    local paths=()
+    for f in "$@"; do paths+=("$LOLLYPOP/$f"); done
+    [[ ${#paths[@]} -gt 0 ]] && python3 -I -m py_compile "${paths[@]}"
+}
+
+group_status() {
+    # prints: applied | partial | applicable | conflict
+    local -n patches=$1 files=$2
+    local states=() s
+    for p in "${patches[@]}"; do states+=("$(patch_state "$p")"); done
+    for f in "${files[@]}"; do states+=("$(file_state "$f")"); done
+    if [[ " ${states[*]} " == *" conflict "* ]]; then echo conflict
+    elif [[ " ${states[*]} " != *" applicable "* ]]; then echo applied
+    elif [[ " ${states[*]} " != *" applied "* ]]; then echo applicable
+    else echo partial
+    fi
+}
+
+apply_group() {
+    local name=$1
+    local -n patches=$2 files=$3
+    local status
+    status=$(group_status "$2" "$3")
+    case "$status" in
+        applied)
+            say "  $name: already applied"
+            return 0 ;;
+        conflict)
+            warn "$name: does not apply to this Lollypop version, skipped"
+            for p in "${patches[@]}"; do
+                [[ $(patch_state "$p") == conflict ]] && \
+                    warn "  conflicting patch: $p ($(patch_targets "$p" | xargs))"
+            done
+            return 1 ;;
+    esac
+    local touched=()
+    for p in "${patches[@]}"; do
+        [[ $(patch_state "$p") == applicable ]] || continue
+        for f in $(patch_targets "$p"); do backup_file "$f"; done
+        if ! patch --fuzz=0 -p1 -d "$LOLLYPOP" -N -s --no-backup-if-mismatch \
+                < "$PAYLOAD/patches/$p"; then
+            warn "$name: applying $p failed"
+            return 1
+        fi
+        touched+=($(patch_targets "$p"))
+    done
+    for f in "${files[@]}"; do
+        [[ $(file_state "$f") == applicable ]] || continue
+        backup_file "$f"
+        install -m 644 "$PAYLOAD/files/$f" "$LOLLYPOP/$f"
+        touched+=("$f")
+    done
+    compile "${touched[@]}" || warn "$name: byte-compiling failed"
+    say "  $name: applied (${touched[*]})"
+}
+
+revert_group() {
+    local name=$1
+    local -n patches=$2 files=$3
+    for p in "${patches[@]}"; do
+        if [[ $(patch_state "$p") == applied ]]; then
+            patch --fuzz=0 -p1 -d "$LOLLYPOP" -R -s --no-backup-if-mismatch \
+                < "$PAYLOAD/patches/$p" || warn "$name: reverting $p failed"
+        fi
+    done
+    for f in "${files[@]}"; do
+        [[ $(file_state "$f") == applied ]] || continue
+        if [[ -f "$BACKUP/$f" ]]; then
+            install -m 644 "$BACKUP/$f" "$LOLLYPOP/$f"
+        elif [[ -f "$BACKUP/$f.absent" ]]; then
+            rm -f "$LOLLYPOP/$f"
+        else
+            warn "$name: no backup of $f, left in place (reinstall lollypop)"
+        fi
+    done
+    say "  $name: reverted"
+}
+
+# ------------------------------------------------------------------ main ---
+version=$(pacman -Q lollypop 2>/dev/null | cut -d' ' -f2)
+say "Lollypop at $LOLLYPOP${version:+ (package $version)}"
+
+if [[ $MODE == status ]]; then
+    echo "  years:  $(group_status YEARS_PATCHES YEARS_FILES)"
+    echo "  lyrics: $(group_status LYRICS_PATCHES LYRICS_FILES)"
+    exit 0
+fi
+
+if [[ ! -w "$LOLLYPOP" ]]; then
+    echo "lollypop-lyrics: no write access to $LOLLYPOP, run with sudo" >&2
+    exit 1
+fi
+
+rc=0
+if [[ $MODE == revert ]]; then
+    revert_group years YEARS_PATCHES YEARS_FILES
+    revert_group lyrics LYRICS_PATCHES LYRICS_FILES
+    rm -rf "$BACKUP"
+    say "Restart Lollypop. Your lyrics.db is kept."
+else
+    apply_group years YEARS_PATCHES YEARS_FILES || rc=1
+    apply_group lyrics LYRICS_PATCHES LYRICS_FILES || rc=1
+    say "Restart Lollypop to use the changes."
+fi
+# Never fail a pacman transaction because of us
+[[ $QUIET == 1 ]] && exit 0
+exit $rc

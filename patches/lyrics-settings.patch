@@ -1,0 +1,59 @@
+--- a/define.py
++++ b/define.py
+@@ -144,6 +144,7 @@
+     "LIBREFM": 1 << 17,
+     "METROLYRICS": 1 << 18,
+     "BING": 1 << 19,
++    "LRCLIB": 1 << 20,
+ }
+ 
+ 
+--- a/dialog_settings.py
++++ b/dialog_settings.py
+@@ -74,10 +74,13 @@
+         for device in App().settings.get_value("devices"):
+             row = DeviceRow(device)
+             builder.get_object("device_group").add(row)
++        self.__add_acl_row(builder, "lyrics", "LRCLIB",
++                           _("LRCLIB (time synced lyrics)"))
+         acl = App().settings.get_value("network-access-acl").get_int32()
+         for key in NetworkAccessACL.keys():
+-            if acl & NetworkAccessACL[key]:
+-                builder.get_object("%s_button" % key).set_state(True)
++            button = builder.get_object("%s_button" % key)
++            if button is not None and acl & NetworkAccessACL[key]:
++                button.set_state(True)
+         artists_count = App().artists.count()
+         albums_count = App().albums.count()
+         tracks_count = App().tracks.count()
+@@ -219,6 +222,30 @@
+         uri = entry.get_text()
+         App().settings.set_value("invidious-server", GLib.Variant("s", uri))
+ 
++    def __add_acl_row(self, builder, group_id, key, title):
++        """
++            Add a network ACL switch not present in SettingsDialog.ui
++            @param builder as Gtk.Builder
++            @param group_id as str
++            @param key as str (NetworkAccessACL key)
++            @param title as str
++        """
++        group = builder.get_object(group_id)
++        if group is None or builder.get_object("%s_button" % key) is not None:
++            return
++        switch = Gtk.Switch.new()
++        switch.set_name(key)
++        switch.set_valign(Gtk.Align.CENTER)
++        switch.show()
++        switch.connect("state-set", self._on_acl_state_set)
++        row = Handy.ActionRow.new()
++        row.set_title(title)
++        row.add(switch)
++        row.set_activatable_widget(switch)
++        row.show()
++        group.add(row)
++        builder.expose_object("%s_button" % key, switch)
++
+     def _on_acl_state_set(self, widget, state):
+         """
+             Save network acl state
