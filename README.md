@@ -14,6 +14,7 @@ Changes for the Lollypop music player (tested with Lollypop 1.4.48):
   - Lollypop's translate button is removed (textblob no longer translates)
   - right click on the lyrics → show lyrics earlier/later (saved per song),
     search again; the refresh button next to the song title does the same
+  - lyrics saved by hand (source `user` in `lyrics.db`) are never replaced by a search
 - **Fullscreen** (F11) shows the lyrics view with larger text and artwork instead
   of the artist picture. Esc or F11 leaves it, Space is play/pause. Pointer and
   close button hide after 3 seconds.

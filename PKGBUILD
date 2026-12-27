@@ -1,7 +1,7 @@
 # Local package: re-applies the lyrics / years changes to Arch's lollypop.
 # Build & install:  makepkg -si
 pkgname=lollypop-lyrics
-pkgver=1.0.7
+pkgver=1.0.8
 pkgrel=1
 pkgdesc="Synced Apple Music style lyrics (SQLite lyrics.db, LRCLIB) and per-year Years view for Lollypop"
 arch=('any')

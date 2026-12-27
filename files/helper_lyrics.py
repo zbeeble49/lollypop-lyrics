@@ -109,6 +109,7 @@ class LyricsHelper:
             Force a new search for track, calls callback(track) when done
             Lyrics from the web are only replaced if synced ones are found,
             so a failed search never loses them
+            Lyrics saved by user are never replaced
             @param track as Track
             @param callback as function
         """
@@ -124,7 +125,8 @@ class LyricsHelper:
         self.__cancellable = Gio.Cancellable.new()
         self.__generation += 1
         self.__set(current)
-        if not get_network_available("LRCLIB"):
+        if current["source"] == LyricsSource.USER or\
+                not get_network_available("LRCLIB"):
             callback(track)
             return
         self.__download_lrclib(self.__get_query(track, False),
@@ -325,7 +327,10 @@ class LyricsHelper:
             self.__set(result)
             callback(track)
             # Plain lyrics only (tags, old cache, scrapers): try to upgrade
-            if not result["lines"] and get_network_available("LRCLIB") and\
+            # Never replace lyrics saved by user
+            if not result["lines"] and\
+                    result["source"] != LyricsSource.USER and\
+                    get_network_available("LRCLIB") and\
                     self.__db.needs_synced_check(track):
                 query = self.__get_query(track, False)
                 self.__download_lrclib(query, self.__on_synced_upgrade,

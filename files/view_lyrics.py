@@ -1310,6 +1310,8 @@ class LyricsView(View, SignalsHelper):
         if self.__track is None or track.id != self.__track.id:
             return
         helper = self.__lyrics_helper
+        if helper.source == LyricsSource.USER:
+            self.__panel.check_button.set_sensitive(False)
         if helper.available:
             self.__show_lyrics(helper.lines, True)
         elif helper.plain and helper.source != LyricsSource.NONE:
@@ -1343,6 +1345,8 @@ class LyricsView(View, SignalsHelper):
             menu.append(item)
             menu.append(Gtk.SeparatorMenuItem.new())
         item = Gtk.MenuItem.new_with_label(_("Search lyrics again"))
+        # Lyrics saved by user are never replaced
+        item.set_sensitive(self.__lyrics_helper.source != LyricsSource.USER)
         item.connect("activate",
                      lambda i: self.__on_retry_clicked(None))
         menu.append(item)
