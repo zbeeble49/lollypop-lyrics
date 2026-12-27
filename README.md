@@ -26,6 +26,10 @@ Changes for the Lollypop music player (tested with Lollypop 1.4.48):
 
 ![Lyrics view with synced lyrics and player controls](images/lollypop_lyrics.png)
 
+**Fullscreen**
+
+![Fullscreen lyrics view showing Kraftwerk's Autobahn](images/fullscreen_lyrics.png)
+
 **Years view**
 
 ![Years view listing single years](images/lollypop_years.png)
