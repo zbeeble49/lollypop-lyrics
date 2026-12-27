@@ -14,6 +14,9 @@ Changes for the Lollypop music player (tested with Lollypop 1.4.48):
   - Lollypop's translate button is removed (textblob no longer translates)
   - right click on the lyrics → show lyrics earlier/later (saved per song),
     search again; the refresh button next to the song title does the same
+- **Fullscreen** (F11) shows the lyrics view with larger text and artwork instead
+  of the artist picture. Esc or F11 leaves it, Space is play/pause. Pointer and
+  close button hide after 3 seconds.
 
 > **AI notice:** This project was created with the help of AI (Claude Code by Anthropic).
 
@@ -68,10 +71,11 @@ sudo lollypop-lyrics-apply         # apply (safe to repeat)
 sudo lollypop-lyrics-apply --revert
 ```
 
-- Small edits to upstream files (`define.py`, `dialog_settings.py`,
+- Small edits to upstream files (`define.py`, `dialog_settings.py`, `application.py`,
   `view_decades_box.py`, `widgets_albums_decade.py`) are applied as **patches**
   with exact context, so upstream changes elsewhere in those files are kept.
-- `database_lyrics.py`, `helper_lyrics.py` and `view_lyrics.py` are copied whole.
+- `database_lyrics.py`, `helper_lyrics.py`, `view_lyrics.py` and
+  `fullscreen_lyrics.py` are copied whole.
 - Each group (years, lyrics) is all-or-nothing. If a future Lollypop changes the
   patched lines, that group is skipped with a warning and Lollypop keeps working
   unmodified for that part; the pacman transaction is never failed.
@@ -84,12 +88,12 @@ sudo lollypop-lyrics-apply --revert
 The source of truth is a patched copy of Lollypop's Python files:
 
 ```sh
-cp /path/to/lollypop/{database_lyrics,helper_lyrics,view_lyrics}.py files/
+cp /path/to/lollypop/{database_lyrics,helper_lyrics,view_lyrics,fullscreen_lyrics}.py files/
 # bump pkgver in PKGBUILD, then
 makepkg -si
 ```
 
-If `define.py`, `dialog_settings.py` or the Years files change, regenerate the
+If `define.py`, `dialog_settings.py`, `application.py` or the Years files change, regenerate the
 patches against stock Lollypop files with `diff -u --label a/<f> --label b/<f>`.
 
 ## License

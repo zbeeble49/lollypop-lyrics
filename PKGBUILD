@@ -1,7 +1,7 @@
 # Local package: re-applies the lyrics / years changes to Arch's lollypop.
 # Build & install:  makepkg -si
 pkgname=lollypop-lyrics
-pkgver=1.0.6
+pkgver=1.0.7
 pkgrel=1
 pkgdesc="Synced Apple Music style lyrics (SQLite lyrics.db, LRCLIB) and per-year Years view for Lollypop"
 arch=('any')
@@ -18,7 +18,9 @@ package() {
     install -Dm644 pacman/lollypop-lyrics.hook \
         "$pkgdir/usr/share/libalpm/hooks/lollypop-lyrics.hook"
     install -Dm644 -t "$pkgdir/usr/share/lollypop-lyrics/patches" \
-        patches/years.patch patches/lyrics-settings.patch
+        patches/years.patch patches/lyrics-settings.patch \
+        patches/lyrics-fullscreen.patch
     install -Dm644 -t "$pkgdir/usr/share/lollypop-lyrics/files" \
-        files/database_lyrics.py files/helper_lyrics.py files/view_lyrics.py
+        files/database_lyrics.py files/helper_lyrics.py files/view_lyrics.py \
+        files/fullscreen_lyrics.py
 }

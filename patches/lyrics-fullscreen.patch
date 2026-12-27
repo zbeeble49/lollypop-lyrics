@@ -1,0 +1,13 @@
+--- a/application.py
++++ b/application.py
+@@ -234,8 +234,8 @@
+             self.__window.show()
+ 
+         if self.__fs_window is None:
+-            from lollypop.fullscreen import FullScreen
+-            self.__fs_window = FullScreen()
++            from lollypop.fullscreen_lyrics import FullScreenLyrics
++            self.__fs_window = FullScreenLyrics()
+             self.__fs_window.delayed_init()
+             self.__fs_window.show()
+             self.__fs_window.connect("destroy", on_destroy)

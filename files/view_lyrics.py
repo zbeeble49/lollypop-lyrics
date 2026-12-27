@@ -451,6 +451,7 @@ class LyricsCanvas(Gtk.DrawingArea):
         self.offset = 0             # ms, positive = lyrics shown earlier
         self.menu_callback = None   # f(event) on right click
         self.inactive_color = None  # f() -> (r, g, b)/None, None = gray
+        self.max_font_size = 24
         self.__tick_id = None
         self.__poll_id = None
         self.connect("draw", self.__on_draw)
@@ -542,7 +543,8 @@ class LyricsCanvas(Gtk.DrawingArea):
             Heavy UI font scaled to canvas width
         """
         width = self.get_allocated_width()
-        self.__font_size = int(_clamp(width * 0.029, 11, 24))
+        self.__font_size = int(_clamp(width * 0.029, 11,
+                                      self.max_font_size))
         if not self.__synced:
             self.__font_size = int(self.__font_size * 0.8)
         desc = self.get_style_context().get_font(
@@ -1122,10 +1124,11 @@ class LyricsView(View, SignalsHelper):
     __PANEL_MIN_WIDTH = 820   # Below: lyrics only
 
     @signals_map
-    def __init__(self, view_type):
+    def __init__(self, view_type, fullscreen=False):
         """
             Init view
             @param view_type as ViewType (scrolling handled internally)
+            @param fullscreen as bool: larger text and artwork
         """
         View.__init__(self, StorageType.COLLECTION, ViewType.DEFAULT)
         _load_css()
@@ -1142,6 +1145,10 @@ class LyricsView(View, SignalsHelper):
         self.__panel = PlayerPanel()
         self.__panel.check_button.connect("clicked", self.__on_retry_clicked)
         self.__canvas = LyricsCanvas()
+        self.__max_art_size = 520
+        if fullscreen:
+            self.__canvas.max_font_size = 64
+            self.__max_art_size = 1200
         self.__canvas.menu_callback = self.__on_canvas_menu
         self.__canvas.inactive_color = self.__get_inactive_color
         self.__background.rendered_callback = self.__on_background_rendered
@@ -1285,7 +1292,8 @@ class LyricsView(View, SignalsHelper):
             self.__panel_box.set_visible(show_panel)
         if show_panel:
             size = min(width / 2 * 0.62, height * 0.46)
-            self.__panel.set_art_size(_clamp(size, 180, 520))
+            self.__panel.set_art_size(_clamp(size, 180,
+                                             self.__max_art_size))
         return False
 
     def __show_status(self, text, retry=False):
