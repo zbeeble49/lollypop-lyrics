@@ -1,0 +1,28 @@
+--- a/menu_artist.py
++++ b/menu_artist.py
+@@ -65,6 +65,10 @@
+         albums = [Album(album_id) for album_id in album_ids]
+         menu.append_submenu(_("Devices"), SyncAlbumsMenu(albums))
+         menu.append_submenu(_("Playlists"), PlaylistsMenu(albums))
++        if artist_id >= 0:
++            from lollypop.menu_lookup import LookupMenu
++            self.append_section("Look up",
++                                LookupMenu(App().artists.get_name(artist_id)))
+ 
+ #######################
+ # PRIVATE             #
+--- a/menu_objects.py
++++ b/menu_objects.py
+@@ -70,6 +70,12 @@
+             actions_menu.prepend_item(menu_item)
+         if actions_menu.get_n_items() != 0:
+             self.append_section(_("Others"), actions_menu)
++        from lollypop.menu_lookup import LookupMenu
++        # Static ids (compilations) are not artist names
++        artists = [App().artists.get_name(artist_id) or ""
++                   for artist_id in album.artist_ids if artist_id >= 0]
++        self.append_section("Look up",
++                            LookupMenu(" ".join(artists), album.name))
+ 
+ 
+ class AlbumsMenu(Gio.Menu):

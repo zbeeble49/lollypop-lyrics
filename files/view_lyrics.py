@@ -25,6 +25,7 @@ from lollypop.define import ArtBehaviour
 from lollypop.utils import get_network_available
 from lollypop.objects_track import Track
 from lollypop.helper_lyrics import LyricsHelper
+from lollypop.helper_ask import get_ask_uri
 from lollypop.helper_signals import SignalsHelper, signals_map
 from lollypop.database_lyrics import LyricsSource
 
@@ -822,6 +823,15 @@ class LyricsCanvas(Gtk.DrawingArea):
                                  False)
             self.queue_draw()
 
+    def get_text_at(self, y):
+        """
+            Get lyrics line at position
+            @param y as float
+            @return str, empty if none
+        """
+        index = self.__line_at(y)
+        return "" if index == -1 else self.__lines[index].text.strip()
+
     def __line_at(self, y):
         top = self.__get_top()
         gap = self.__font_size * 0.4
@@ -945,6 +955,14 @@ class PlayerPanel(Gtk.Box, SignalsHelper):
         self.check_button.show()
         title_row = Gtk.Box.new(Gtk.Orientation.HORIZONTAL, 8)
         title_row.pack_start(labels, True, True, 0)
+        self.ask_button = Gtk.Button.new_from_icon_name(
+            "dialog-question-symbolic", Gtk.IconSize.BUTTON)
+        self.ask_button.set_tooltip_text("Ask Mammouth AI about this song")
+        self.ask_button.set_valign(Gtk.Align.CENTER)
+        self.ask_button.get_style_context().add_class("lyrics-small")
+        self.ask_button.set_sensitive(False)
+        self.ask_button.show()
+        title_row.pack_start(self.ask_button, False, False, 0)
         title_row.pack_start(self.check_button, False, False, 0)
         title_row.show()
         # Progress
@@ -1144,6 +1162,8 @@ class LyricsView(View, SignalsHelper):
         self.__background.show()
         self.__panel = PlayerPanel()
         self.__panel.check_button.connect("clicked", self.__on_retry_clicked)
+        self.__panel.ask_button.connect("clicked", self.__on_ask, None)
+        self.__fullscreen = fullscreen
         self.__canvas = LyricsCanvas()
         self.__max_art_size = 520
         if fullscreen:
@@ -1210,8 +1230,9 @@ class LyricsView(View, SignalsHelper):
             Set lyrics
             @param track as Track
         """
-        self.__panel.check_button.set_sensitive(isinstance(track, Track) and
-                                                track.id is not None)
+        sensitive = isinstance(track, Track) and track.id is not None
+        self.__panel.check_button.set_sensitive(sensitive)
+        self.__panel.ask_button.set_sensitive(sensitive)
         self.__panel.update()
         self.__track = track
         self.__update_background()
@@ -1325,12 +1346,22 @@ class LyricsView(View, SignalsHelper):
 
     def __on_canvas_menu(self, event):
         """
-            Right click menu: timing offset, search again
+            Right click menu: ask AI, timing offset, search again
             @param event as Gdk.EventButton
         """
         if self.__track is None or self.__track.id is None:
             return
         menu = Gtk.Menu.new()
+        line = self.__canvas.get_text_at(event.y)
+        if line:
+            item = Gtk.MenuItem.new_with_label(
+                "Ask Mammouth AI about this line")
+            item.connect("activate", self.__on_ask, line)
+            menu.append(item)
+        item = Gtk.MenuItem.new_with_label("Ask Mammouth AI about this song")
+        item.connect("activate", self.__on_ask, None)
+        menu.append(item)
+        menu.append(Gtk.SeparatorMenuItem.new())
         offset = self.__lyrics_helper.offset
         if self.__canvas.synced:
             for (label, delta) in ((_("Show lyrics earlier (0.25 s)"), 250),
@@ -1353,6 +1384,21 @@ class LyricsView(View, SignalsHelper):
         menu.show_all()
         menu.attach_to_widget(self.__canvas, None)
         menu.popup_at_pointer(event)
+
+    def __on_ask(self, widget, line):
+        """
+            Ask AI in browser
+            @param widget as Gtk.Widget
+            @param line as str/None (None = whole song)
+        """
+        track = self.__track
+        if track is None or track.id is None:
+            return
+        uri = get_ask_uri(track.name, track.artists, track.album.name, line)
+        Gtk.show_uri_on_window(App().window, uri, Gdk.CURRENT_TIME)
+        if self.__fullscreen:
+            # Browser would open behind this window
+            self.get_toplevel().destroy()
 
     def __on_offset_activate(self, item, delta):
         """
