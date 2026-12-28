@@ -36,11 +36,11 @@ Changes for the Lollypop music player (tested with Lollypop 1.4.48):
 
 **Lyrics view**
 
-![Lyrics view with synced lyrics and player controls](images/lollypop_lyrics.png)
+![Lyrics view showing Daisy Bell, with synced lyrics and player controls](images/lollypop_lyrics.png)
 
 **Fullscreen**
 
-![Fullscreen lyrics view showing Kraftwerk's Autobahn](images/fullscreen_lyrics.png)
+![Fullscreen lyrics view showing A Bird in a Gilded Cage](images/fullscreen_lyrics.png)
 
 **Years view**
 
