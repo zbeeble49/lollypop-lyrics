@@ -1,0 +1,12 @@
+--- a/menu_actions.py
++++ b/menu_actions.py
+@@ -176,8 +176,7 @@
+                     for cmd in commands:
+                         try:
+                             (pid, stdin, stdout, stderr) = GLib.spawn_async(
+-                                cmd, flags=GLib.SpawnFlags.SEARCH_PATH |
+-                                GLib.SpawnFlags.STDOUT_TO_DEV_NULL,
++                                cmd, flags=GLib.SpawnFlags.SEARCH_PATH,
+                                 standard_input=False,
+                                 standard_output=False,
+                                 standard_error=False

@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
 # lollypop-lyrics-apply
 #
-# Applies three changes to an installed Lollypop:
+# Applies four changes to an installed Lollypop:
 #   years   - Years view lists single years (newest first) instead of decades
 #   lyrics  - Synced lyrics view (Apple Music style) with lyrics stored in
 #             ~/.local/share/lollypop/lyrics.db (SQLite), LRCLIB source,
 #             per-song timing offset (right click on lyrics), also used as
 #             fullscreen view (F11)
 #   lookup  - Artist and album menus: search on Wikipedia / AllMusic
+#   openwith - Fix "Open with…" doing nothing with recent PyGObject
 #
 # Small upstream edits are applied as patches, so they survive upstream
 # changes elsewhere in those files. Rewritten/new lyrics modules are copied.
@@ -42,7 +43,7 @@ for arg in "$@"; do
         --status) MODE=status ;;
         --revert) MODE=revert ;;
         --quiet) QUIET=1 ;;
-        -h|--help) sed -n '2,22p' "$SELF"; exit 0 ;;
+        -h|--help) sed -n '2,23p' "$SELF"; exit 0 ;;
         *) echo "Unknown option: $arg" >&2; exit 2 ;;
     esac
 done
@@ -86,6 +87,8 @@ LYRICS_FILES=(database_lyrics.py helper_lyrics.py view_lyrics.py
               fullscreen_lyrics.py helper_ask.py)
 LOOKUP_PATCHES=(lookup-menu.patch)
 LOOKUP_FILES=(menu_lookup.py)
+OPENWITH_PATCHES=(open-with.patch)
+OPENWITH_FILES=()
 
 # --------------------------------------------------------------- helpers ---
 # patch state: applied | applicable | conflict
@@ -214,6 +217,7 @@ if [[ $MODE == status ]]; then
     echo "  years:  $(group_status YEARS_PATCHES YEARS_FILES)"
     echo "  lyrics: $(group_status LYRICS_PATCHES LYRICS_FILES)"
     echo "  lookup: $(group_status LOOKUP_PATCHES LOOKUP_FILES)"
+    echo "  openwith: $(group_status OPENWITH_PATCHES OPENWITH_FILES)"
     exit 0
 fi
 
@@ -227,12 +231,14 @@ if [[ $MODE == revert ]]; then
     revert_group years YEARS_PATCHES YEARS_FILES
     revert_group lyrics LYRICS_PATCHES LYRICS_FILES
     revert_group lookup LOOKUP_PATCHES LOOKUP_FILES
+    revert_group openwith OPENWITH_PATCHES OPENWITH_FILES
     rm -rf "$BACKUP"
     say "Restart Lollypop. Your lyrics.db is kept."
 else
     apply_group years YEARS_PATCHES YEARS_FILES || rc=1
     apply_group lyrics LYRICS_PATCHES LYRICS_FILES || rc=1
     apply_group lookup LOOKUP_PATCHES LOOKUP_FILES || rc=1
+    apply_group openwith OPENWITH_PATCHES OPENWITH_FILES || rc=1
     say "Restart Lollypop to use the changes."
 fi
 # Never fail a pacman transaction because of us

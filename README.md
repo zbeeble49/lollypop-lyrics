@@ -27,6 +27,8 @@ Changes for the Lollypop music player (tested with Lollypop 1.4.48):
   The album article or AllMusic page (artists: discography) opens directly if Wikidata
   knows it (the name is sent to wikidata.org), otherwise the site's search page. Turning Wikipedia off in
   Settings → Network disables the Wikidata request.
+- **Open with…** starts the chosen application again (upstream bug with recent
+  PyGObject versions).
 
 > **AI notice:** This project was created with the help of AI (Claude Code by Anthropic).
 
@@ -80,18 +82,18 @@ Elsewhere, run `sudo lollypop-lyrics-apply` again after a Lollypop update.
 ## The apply tool
 
 ```sh
-lollypop-lyrics-apply --status     # years / lyrics / lookup: applied | applicable | partial | conflict
+lollypop-lyrics-apply --status     # years / lyrics / lookup / openwith: applied | applicable | partial | conflict
 sudo lollypop-lyrics-apply         # apply (safe to repeat)
 sudo lollypop-lyrics-apply --revert
 ```
 
 - Small edits to upstream files (`define.py`, `dialog_settings.py`, `application.py`,
   `view_decades_box.py`, `widgets_albums_decade.py`, `menu_objects.py`,
-  `menu_artist.py`) are applied as **patches**
+  `menu_artist.py`, `menu_actions.py`) are applied as **patches**
   with exact context, so upstream changes elsewhere in those files are kept.
 - `database_lyrics.py`, `helper_lyrics.py`, `view_lyrics.py`,
   `fullscreen_lyrics.py`, `helper_ask.py` and `menu_lookup.py` are copied whole.
-- Each group (years, lyrics, lookup) is all-or-nothing. If a future Lollypop changes the
+- Each group (years, lyrics, lookup, openwith) is all-or-nothing. If a future Lollypop changes the
   patched lines, that group is skipped with a warning and Lollypop keeps working
   unmodified for that part; the pacman transaction is never failed.
 - The originals are backed up in `/var/lib/lollypop-lyrics/backup` before
